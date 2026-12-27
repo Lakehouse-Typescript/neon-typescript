@@ -2,6 +2,14 @@
   "name": "neon-typescript",
   "version": "0.1.0",
   "description": "Branch PostgreSQL in TypeScript with shared storage, disposable compute and point-in-time recovery.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lakehouse-Typescript/neon-typescript.git"
+  },
+  "homepage": "https://github.com/Lakehouse-Typescript/neon-typescript",
+  "bugs": {
+    "url": "https://github.com/Lakehouse-Typescript/neon-typescript/issues"
+  },
   "keywords": [
     "postgresql",
     "postgres",
