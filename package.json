@@ -1,0 +1,63 @@
+{
+  "name": "neon-typescript",
+  "version": "0.1.0",
+  "description": "Branch PostgreSQL in TypeScript with shared storage, disposable compute and point-in-time recovery.",
+  "keywords": [
+    "postgresql",
+    "postgres",
+    "branching",
+    "point-in-time-recovery",
+    "neon",
+    "lakebase",
+    "typescript"
+  ],
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "default": "./dist/errors.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "neon-local": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "docs",
+    "FEATURES.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "npm run build && npm run typecheck && node --test --test-concurrency=2 test/*.test.mjs",
+    "example": "npm run build && node examples/orders.mjs",
+    "format": "prettier --write src test examples scripts package.json",
+    "format:check": "prettier --check src test examples scripts package.json",
+    "prepack": "npm run build",
+    "test:postgres": "npm run build && node scripts/compare-postgres.mjs",
+    "benchmark": "npm run build && node scripts/benchmark.mjs",
+    "test:packed": "node scripts/test-packed.mjs",
+    "coverage": "npm run build && node --experimental-test-coverage --test-coverage-include=\"dist/*.js\" --test --test-concurrency=2 test/*.test.mjs"
+  },
+  "dependencies": {
+    "postgres-database": ">=0.1.4"
+  },
+  "devDependencies": {
+    "@types/node": ">=22.15.0",
+    "pg": ">=8.8.0",
+    "prettier": ">=3.0.0",
+    "typescript": ">=5.9.0"
+  }
+}
