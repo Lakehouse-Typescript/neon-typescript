@@ -2,7 +2,7 @@
 
 Fork a PostgreSQL database to test a migration or preview a price change. Each branch shares stored pages with its parent and starts its own compute on the first query. This independent implementation follows [Neon’s branching model](https://neon.com/docs/introduction/branching).
 
-Node.js 22.15+ · [Features](FEATURES.md) · [Apache 2.0](LICENSE)
+Node.js 22.15+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/neon-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ## Quick start
 
