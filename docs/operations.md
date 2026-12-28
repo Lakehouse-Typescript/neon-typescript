@@ -6,11 +6,15 @@
 
 A directory holds one project in `neon.sqlite`. SQLite uses its write-ahead log and full synchronous commits. Keep the project on a local filesystem that supports SQLite locking. Use `Neon.open()` for the in-memory variant.
 
-A branch points to an immutable version. Each version references an image consisting of a PostgreSQL file directory and an ordered list of page IDs. The page store splits the PGP1 format from `postgres-database` at its 8 KiB block boundaries. SHA-256 identifies shared pages. Deflate compresses each page independently. A separate checksum covers the whole reconstructed image.
+A branch points to an immutable version. Each version references an image consisting of a PostgreSQL file directory and an ordered list of page IDs. The page store splits the PGP1 format from `postgres-database` at its 8 KiB block boundaries. SHA-256 identifies shared pages. Deflate compresses each page independently. A checksum covers the directory and ordered page map for incremental images. Each referenced page is verified as the image is read. Earlier images carry a checksum over the raw checkpoint.
 
 Forking adds a branch and its first version, both referencing an existing image. Fork time depends primarily on the metadata transaction. Reset and restore also reuse the selected image. Subsequent writes on either branch leave the other branch’s pages available.
 
-A cold start reads the complete image, verifies the checksum and starts a private PostgreSQL instance. A write takes a complete checkpoint, scans its pages for reuse, and publishes the changed pages, image and new branch head in one SQLite transaction. PostgreSQL visibility hints can change physical pages during a scan. Those pages join the next write’s checkpoint. Plan memory for the live database, checkpoint buffers and each concurrent compute. Batch inserts and updates using one transaction, a multi-row statement or `copyFrom()`.
+A cold start reads the complete image, verifies the checksum and starts a private PostgreSQL instance. When `postgres-database` provides `saveIncremental()`, each write transfers the file directory, page references and changed blocks. The store hashes changed blocks, copies existing page IDs for unchanged blocks, and publishes the image and branch head in one SQLite transaction. Directory and page map work scales with the file and page count. Earlier drivers use full checkpoints and the same shared page store.
+
+The first incremental commit upgrades a project from storage version 1 to version 2. This release opens both versions. If an earlier client reports `UNSUPPORTED_FORMAT`, open the project with a version 2 reader. Use a raw or gzip export from that reader to move a snapshot into a fresh version 1 project. Use the same version of the library for all active project handles.
+
+PostgreSQL visibility hints can change physical pages during a scan. Those pages join the next write’s checkpoint. Plan memory for the live database, checkpoint buffers and each concurrent compute. Batch inserts and updates using one transaction, a multi-row statement or `copyFrom()`.
 
 The local storage model uses checkpoint versions as recovery points. The [upstream Neon page server](https://github.com/neondatabase/neon/blob/main/docs/pageserver.md) describes the distributed design with WAL services, remote storage and page requests by log position. This package keeps both computation and storage on one host.
 

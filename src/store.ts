@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
 import { invalid, millis, NeonError, positive, validName } from './errors.js';
-import { type Image, Pages, pageSchema } from './pages.js';
+import { type Image, type IncrementalImage, Pages, pageSchema } from './pages.js';
 import type {
   BranchInfo,
   BranchOptions,
@@ -110,8 +110,8 @@ export class Store {
         const format = this.#db.prepare('PRAGMA user_version').get()!.user_version;
         if (id === 0 && format === 0 && !this.#db.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get()) {
           this.#db.exec(schema);
-        } else if (id !== 1313165134 || format !== 1) {
-          throw new NeonError('UNSUPPORTED_FORMAT', 'Expected a neon-typescript v1 project');
+        } else if (id !== 1313165134 || (format !== 1 && format !== 2)) {
+          throw new NeonError('UNSUPPORTED_FORMAT', 'Expected a neon-typescript v1 or v2 project');
         }
       });
       if (!memory) this.#db.exec('PRAGMA journal_mode=WAL');
@@ -268,10 +268,10 @@ export class Store {
     }, true);
   }
 
-  commit(id: string, expected: number, image: Image): Version {
+  commit(id: string, expected: number, image: Image | IncrementalImage): Version {
     return this.#transaction(() => {
       checkHead(this.branch(id), expected);
-      return this.#publish(id, 'commit', this.#pages.put(image), null);
+      return this.#publish(id, 'commit', this.#pages.put(image, expected), null);
     });
   }
 

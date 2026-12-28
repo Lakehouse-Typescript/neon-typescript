@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Postgres } from 'postgres-database';
 import { invalid, NeonError } from './errors.js';
-import { unpack, type Image } from './pages.js';
+import { unpack, type Image, type IncrementalImage } from './pages.js';
 import type { Store } from './store.js';
 import type { NeonOptions, Point } from './types.js';
 
@@ -102,7 +102,8 @@ export class Compute {
       }
     }
     if (readOnly) throw new NeonError('READ_ONLY', 'This endpoint serves a read-only database');
-    const image = await checkpoint(this.db);
+    const db: Postgres & { saveIncremental?(): Promise<IncrementalImage> } = this.db;
+    const image = db.saveIncremental ? await db.saveIncremental() : await checkpoint(db);
     this.version = store.commit(id, this.version, image).id;
     this.position = current;
   }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Postgres } from 'postgres-database';
 import { Neon } from 'neon-typescript';
 
 const [rows = 25000, branches = 100] = process.argv.slice(2).map(Number);
@@ -33,10 +34,17 @@ try {
   await first.query('UPDATE orders SET cents=cents+1 WHERE id=1');
   const updateMs = performance.now() - write;
   const after = db.stats();
+  const samples = [];
+  for (let i = 0; i < 7; i++) {
+    const before = performance.now();
+    await first.query('UPDATE orders SET cents=cents+1 WHERE id=1');
+    samples.push(performance.now() - before);
+  }
+  samples.sort((a, b) => a - b);
   await db.close();
   db = await Neon.open(dir);
   assert.equal((await db.main.query('SELECT cents FROM orders WHERE id=1')).rows[0].cents, 100);
-  assert.equal((await db.branch('trial/0').query('SELECT cents FROM orders WHERE id=1')).rows[0].cents, 101);
+  assert.equal((await db.branch('trial/0').query('SELECT cents FROM orders WHERE id=1')).rows[0].cents, 108);
   console.log(
     JSON.stringify(
       {
@@ -45,6 +53,8 @@ try {
         forkMs: +forkMs.toFixed(2),
         coldMs: +coldMs.toFixed(2),
         updateMs: +updateMs.toFixed(2),
+        checkpointMode: typeof Postgres.prototype.saveIncremental === 'function' ? 'incremental' : 'full',
+        medianUpdateMs: +samples[3].toFixed(2),
         pagePayloadBytes: base.storedBytes,
         extraPayloadBytesForForks: shared.storedBytes - base.storedBytes,
         pagesAddedAfterScanAndUpdate: after.pages - shared.pages,
