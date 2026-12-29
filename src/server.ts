@@ -81,16 +81,82 @@ function authenticate(message: Buffer, password: Buffer) {
   }
 }
 
-function readyStatus(response: Uint8Array): number | undefined {
+function readyStatus(response: Uint8Array, intermediate = false): number | undefined {
   const data = Buffer.from(response.buffer, response.byteOffset, response.byteLength);
   let state;
   for (let offset = 0; offset < data.length;) {
     const size = data.readUInt32BE(offset + 1);
     if (size < 4 || offset + size + 1 > data.length) throw protocolError();
+    // A prior COMMIT in this same exchange cannot be checkpointed until
+    // COPY returns, so keep its acknowledgement private.
+    if (
+      intermediate &&
+      data[offset] === 67 &&
+      size === 11 &&
+      data.toString('ascii', offset + 5, offset + 11) === 'COMMIT'
+    ) {
+      throw new ProtocolError('0A000', 'Send COMMIT in a separate request before COPY FROM STDIN');
+    }
     if (data[offset] === 90) state = data[offset + 5];
     offset += size + 1;
   }
   return state;
+}
+
+// Read the four- or five-byte header first. A fragmented frame gets a
+// single allocation, and coalesced frames share their original socket buffer.
+function frameReader(socket: Socket) {
+  const chunks = socket.iterator({ destroyOnReturn: false });
+  let pending: Buffer = Buffer.alloc(0);
+  async function fill(): Promise<boolean> {
+    while (!pending.length) {
+      const chunk = await chunks.next();
+      if (chunk.done) return false;
+      pending = chunk.value;
+    }
+    return true;
+  }
+  async function copy(to: Buffer, offset: number) {
+    while (offset < to.length) {
+      if (!(await fill())) throw protocolError();
+      const count = pending.copy(to, offset);
+      pending = pending.subarray(count);
+      offset += count;
+    }
+  }
+  return async (started: boolean, limit: number) => {
+    if (!(await fill())) return null;
+    const prefix = started ? 1 : 0;
+    const headerSize = 4 + prefix;
+    const split = pending.length < headerSize;
+    const header = split ? Buffer.allocUnsafe(headerSize) : pending;
+    if (split) await copy(header, 0);
+    const length = header.readUInt32BE(prefix) + prefix;
+    if (length < headerSize || length > limit) throw protocolError();
+    if (!split && pending.length >= length) {
+      const frame = pending.subarray(0, length);
+      pending = pending.subarray(length);
+      return frame;
+    }
+    const frame = Buffer.allocUnsafe(length);
+    if (split) header.copy(frame);
+    await copy(frame, split ? headerSize : 0);
+    return frame;
+  };
+}
+
+async function send(socket: Socket, response: Uint8Array) {
+  if (response.length)
+    await new Promise<void>((resolve, reject) => {
+      socket.write(response, (error) => (error ? reject(error) : resolve()));
+    });
+}
+
+interface InteractiveProtocol {
+  protocolWithInput?(
+    request: Uint8Array,
+    more: (reply: Uint8Array) => Promise<Uint8Array | null>,
+  ): Promise<Uint8Array>;
 }
 
 async function session(
@@ -103,59 +169,62 @@ async function session(
 ) {
   let compute: Compute | undefined;
   let started = false;
-  let pending: Buffer = Buffer.alloc(0);
+  const read = frameReader(socket);
   let extended: Buffer[] = [];
   let queued = 0;
   let idle = true;
   socket.setNoDelay(true);
   socket.setTimeout(15000, () => socket.destroy());
   try {
-    for await (const chunk of socket.iterator({ destroyOnReturn: false })) {
-      pending = pending.length ? Buffer.concat([pending, chunk]) : chunk;
-      while (pending.length >= (started ? 5 : 4)) {
-        const prefix = started ? 1 : 0;
-        const length = pending.readUInt32BE(prefix) + prefix;
-        if (length < 4 + prefix || length > (compute ? MAX_MESSAGE : 10000)) throw protocolError();
-        if (pending.length < length) break;
-        const message = pending.subarray(0, length);
-        pending = pending.subarray(length);
-        if (!started) {
-          started = startup(socket, message);
-          continue;
-        }
-        if (!compute) {
-          authenticate(message, password);
-          socket.setTimeout(0);
-          compute = await Compute.open(runtime.store, id, runtime.worker, at, readOnly);
-          const status = Array.from(compute.db.parameters, ([key, value]) =>
-            packet('S', Buffer.from(key + '\0' + value + '\0')),
-          );
-          socket.write(Buffer.concat([auth(0), ...status, ready]));
-          continue;
-        }
-        const type = String.fromCharCode(message[0]!);
-        if (type === 'X') return;
-        extended.push(message);
-        queued += message.length;
-        if (queued > MAX_MESSAGE) throw protocolError();
-        if (!['Q', 'F', 'S', 'H'].includes(type)) continue;
-        // Preserve session settings and named plans. Silently swapping in a
-        // newer database would lose them, so a stale session reconnects.
-        if (idle && !readOnly && compute.version !== runtime.store.branch(id).head) {
-          throw new ProtocolError('40001', 'This branch advanced. Reconnect to read its latest version');
-        }
-        const response = await compute.db.protocol(Buffer.concat(extended, queued));
-        extended = [];
-        queued = 0;
-        idle = readyStatus(response) === 73;
-        if (idle) await compute.publish(runtime.store, id, readOnly);
-        // Acknowledge a transaction only once its checkpoint is durable.
-        if (response.length)
-          await new Promise<void>((resolve, reject) => {
-            socket.write(response, (error) => (error ? reject(error) : resolve()));
-          });
-        if (compute.db.closed) return;
+    for (;;) {
+      const message = await read(started, compute ? MAX_MESSAGE : 10000);
+      if (!message) return;
+      if (!started) {
+        started = startup(socket, message);
+        continue;
       }
+      if (!compute) {
+        authenticate(message, password);
+        socket.setTimeout(0);
+        compute = await Compute.open(runtime.store, id, runtime.worker, at, readOnly);
+        const status = Array.from(compute.db.parameters, ([key, value]) =>
+          packet('S', Buffer.from(key + '\0' + value + '\0')),
+        );
+        socket.write(Buffer.concat([auth(0), ...status, ready]));
+        continue;
+      }
+      const type = String.fromCharCode(message[0]!);
+      if (type === 'X') return;
+      // PostgreSQL ignores data still in flight after an early COPY error.
+      if (!extended.length && (type === 'd' || type === 'c' || type === 'f')) continue;
+      extended.push(message);
+      queued += message.length;
+      if (queued > MAX_MESSAGE) throw protocolError();
+      if (!['Q', 'F', 'S', 'H'].includes(type)) continue;
+      // Preserve session settings and named plans. Silently swapping in a
+      // newer database would lose them, so a stale session reconnects.
+      if (idle && !readOnly && compute.version !== runtime.store.branch(id).head) {
+        throw new ProtocolError('40001', 'This branch advanced. Reconnect to read its latest version');
+      }
+      const request = extended.length === 1 ? message : Buffer.concat(extended, queued);
+      const db: typeof compute.db & InteractiveProtocol = compute.db;
+      // A worker can pause inside PostgreSQL's COPY reader while this socket
+      // delivers the server's response and waits for the next complete frame.
+      const response =
+        runtime.worker && db.protocolWithInput
+          ? await db.protocolWithInput(request, async (partial) => {
+              if (partial.length) readyStatus(partial, true);
+              await send(socket, partial);
+              return read(true, MAX_MESSAGE);
+            })
+          : await db.protocol(request);
+      extended = [];
+      queued = 0;
+      idle = readyStatus(response) === 73;
+      if (idle) await compute.publish(runtime.store, id, readOnly);
+      // Acknowledge a transaction only once its checkpoint is durable.
+      await send(socket, response);
+      if (compute.db.closed) return;
     }
   } catch (error) {
     if (!socket.destroyed) {

@@ -17,6 +17,7 @@
 - Choose worker execution to cancel a running query.
 - Release idle embedded compute and resume on demand.
 - Connect local PostgreSQL clients with simple queries, prepared statements and explicit transactions.
+- Stream `COPY FROM STDIN` into a branch with `Neon.open(directory, { worker: true })` and a `postgres-database` build that exposes `protocolWithInput`. The server acknowledges a committed batch after saving the branch revision. Send a preceding explicit `COMMIT` in its own request so each transaction gets its own durable acknowledgement.
 - Open read-only sessions on the latest version or at a fixed historical point.
 
 ## Recover and verify

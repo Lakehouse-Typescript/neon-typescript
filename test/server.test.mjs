@@ -105,3 +105,67 @@ test('time travel endpoint pins a version and read-only sessions cannot publish'
   assert.equal(b.head, head);
   assert.deepEqual(await rows(b, 'select * from t order by n'), [{ n: 1 }, { n: 2 }]);
 });
+
+test(
+  'worker COPY receives multiple frames before publishing a single branch revision',
+  { timeout: 90000 },
+  async (t) => {
+    const { Postgres } = await import('postgres-database');
+    if (!('protocolWithInput' in Postgres.prototype))
+      return t.skip('requires postgres-database with interactive COPY');
+    const db = await project(t, 'memory://', { worker: true });
+    await db.main.exec('create table payments (id bigint primary key, label text)');
+    const branch = await db.main.fork('trial');
+    const client = await connect(t, await branch.listen());
+    function copy(chunks) {
+      return new Promise((resolve, reject) => {
+        const query = new pg.Query('COPY payments FROM STDIN', (err, result) =>
+          err ? reject(err) : resolve(result),
+        );
+        query.handleCopyInResponse = (connection) => {
+          for (const bytes of chunks) connection.sendCopyFromChunk(bytes);
+          connection.endCopyFrom();
+        };
+        client.query(query);
+      });
+    }
+    const heading = Buffer.from('9007199254740993\tGrüße\n');
+    const body = 'a'.repeat(200000);
+    const before = branch.head;
+    const result = await copy([
+      heading.subarray(0, 20),
+      heading.subarray(20),
+      Buffer.from('2\t' + body + '\n'),
+    ]);
+    assert.equal(result.rowCount, 2);
+    assert.notEqual(branch.head, before);
+    const published = branch.head;
+    await client.query('begin');
+    await copy([Buffer.from('3\trollback\n')]);
+    await client.query('rollback');
+    await assert.rejects(copy([Buffer.from('2\tduplicate\n')]), { code: '23505' });
+    await assert.rejects(
+      copy([Buffer.from('invalid\tid\n'), Buffer.from('4\talready sent\n')]),
+      { code: '22P02' },
+    );
+    assert.equal(branch.head, published);
+    assert.equal((await client.query('select count(*)::int as n from payments')).rows[0].n, 2);
+    assert.deepEqual(await rows(branch, 'select id::text, label from payments order by id desc'), [
+      { id: '9007199254740993', label: 'Grüße' },
+      { id: '2', label: body },
+    ]);
+    assert.deepEqual(await rows(db.main, 'select * from payments'), []);
+    const tags = [];
+    client.connection.on('commandComplete', (msg) => tags.push(msg.text));
+    await assert.rejects(
+      client.query("BEGIN; INSERT INTO payments VALUES (3, 'third'); COMMIT; COPY payments FROM STDIN"),
+      { code: '0A000' },
+    );
+    assert.deepEqual(tags, []);
+    assert.equal(branch.head, published);
+    assert.deepEqual(await rows(branch, 'select id::text from payments order by id desc'), [
+      { id: '9007199254740993' },
+      { id: '2' },
+    ]);
+  },
+);

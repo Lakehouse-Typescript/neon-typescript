@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -35,9 +36,15 @@ const commands: Record<string, string> = {
 
 function usage() {
   return [
-    'neon-local [--dir DIRECTORY] COMMAND',
+    'Usage: neon-local [--dir DIRECTORY] COMMAND',
     '',
     ...Object.entries(commands).map(([cmd, options]) => '  ' + (cmd + ' ' + options).trim()),
+    '',
+    '  -h, --help  Show this help',
+    '  --version   Print the package version',
+    '',
+    'Example:',
+    '  neon-local --dir ./orders init',
     '',
     'DIRECTORY defaults to .neon. Use init to create a project.',
     'POINT is a version number, an ISO timestamp with time zone, or @snapshot.',
@@ -83,6 +90,7 @@ async function main() {
     allowPositionals: true,
     options: {
       help: { type: 'boolean', short: 'h' },
+      version: { type: 'boolean' },
       dir: { type: 'string', short: 'd' },
       at: { type: 'string' },
       'read-only': { type: 'boolean' },
@@ -96,6 +104,7 @@ async function main() {
       before: { type: 'string' },
     },
   });
+  if (values.version) return console.log(createRequire(import.meta.url)('../package.json').version);
   const [command, ...args] = positionals;
   if (!command || values.help || command === 'help') {
     console.log(usage());
@@ -232,6 +241,11 @@ try {
   if (result !== undefined) console.log(JSON.stringify(result, json, 2));
 } catch (error) {
   const code = error instanceof Error && 'code' in error ? String(error.code) : 'ERROR';
-  console.error(code + ' ' + (error instanceof Error ? error.message : String(error)));
+  if (error instanceof Error && 'code' in error && error.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION') {
+    const message = error.message.split('. To specify a positional argument')[0];
+    console.error(`neon-local: ${message}\nRun neon-local --help for usage.`);
+  } else {
+    console.error(code + ' ' + (error instanceof Error ? error.message : String(error)));
+  }
   process.exitCode = 1;
 }

@@ -1,19 +1,19 @@
-# Neon TypeScript — Local PostgreSQL branching and point-in-time recovery
+# Neon TypeScript
 
-Fork a PostgreSQL database to test a migration or preview a price change. Each branch shares stored pages with its parent and starts its own compute on the first query. This independent implementation follows [Neon’s branching model](https://neon.com/docs/introduction/branching).
+Try a migration or price change on a branch of a local PostgreSQL database. Each branch shares pages with its parent and starts its own database engine on the first query. This independent implementation follows [Neon’s branching model](https://neon.com/docs/introduction/branching).
 
 Node.js 22.15+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/neon-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ## Quick start
 
-Run the [orders example](examples/orders.mjs) from the checkout.
+From the repository root, run the [orders example](examples/orders.mjs). It takes a snapshot before applying a 10% discount on a trial branch.
 
 ```sh
 npm ci
 npm run example
 ```
 
-A 10% discount changes the trial total to 900 cents. The original orders still total 1,000 cents. The demo also restores a snapshot and reads it after restarting compute.
+Compare the two totals. The trial drops to 900 cents while the main branch stays at 1,000. After restoring the snapshot and restarting the database engine, the demo reads the original total again.
 
 ```text
 Main and trial totals in cents 1000 900
@@ -24,7 +24,7 @@ Recovered total after a cold start 1000
 
 ## Preview a change
 
-After building, save this as `preview.mjs` in the checkout and run `node preview.mjs`. Compare the totals and look for the new `offer` column.
+Save this as `preview.mjs` in the same directory and run `node preview.mjs`. The `discount` branch gets a lower price and a new `offer` column. `diffSchemas` shows exactly which column changed.
 
 ```js
 import { Neon, diffSchemas } from 'neon-typescript';
