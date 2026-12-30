@@ -2,7 +2,7 @@
 
 Try a migration or price change on a branch of a local PostgreSQL database. Each branch shares pages with its parent and starts its own database engine on the first query. This independent implementation follows [Neon’s branching model](https://neon.com/docs/introduction/branching).
 
-Node.js 22.15+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/neon-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22.15+ · [Quick start](#quick-start) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/neon-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ## Quick start
 
@@ -49,5 +49,11 @@ try {
   await project.close();
 }
 ```
+
+## Command line
+
+After `npm run build`, use `node dist/cli.js --help` for options or `node dist/cli.js --version` to check the version. The installed command is `neon-local`.
+
+In an initialized project, run `node dist/cli.js branches` to find the branch names. Use `diff` with the original branch first and the trial branch second to review a discount before publishing it.
 
 [Snapshot recovery](docs/branching.md#recover-data) · [CLI](docs/branching.md#work-from-the-terminal) · [PostgreSQL clients](docs/branching.md#connect-a-postgresql-client) · [Operations](docs/operations.md)
