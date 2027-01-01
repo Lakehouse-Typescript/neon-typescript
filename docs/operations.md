@@ -1,6 +1,8 @@
 # Operating a local project
 
-[Quick start](../README.md) · [Features](../FEATURES.md)
+[Project overview](../README.md) · [Quick start](../README.md#quick-start) · [CLI](../README.md#command-line) · [Features](../FEATURES.md)
+
+[Storage and compute](#storage-and-compute) · [Queries and transactions](#queries-and-transactions) · [Recovery and retention](#recovery-and-retention) · [PostgreSQL clients](#postgresql-clients)
 
 ## Storage and compute
 

@@ -1,6 +1,8 @@
 # Neon TypeScript features
 
-[Quick start](README.md) · [Operations](docs/operations.md)
+[Project overview](README.md) · [Quick start](README.md#quick-start) · [CLI](README.md#command-line)
+
+[Operations](docs/operations.md)
 
 ## Branch a project
 

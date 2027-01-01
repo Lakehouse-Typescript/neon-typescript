@@ -10,7 +10,7 @@ From the repository root, run the [orders example](examples/orders.mjs). It take
 
 ```sh
 npm ci
-npm run example
+npm run demo
 ```
 
 Compare the two totals. The trial drops to 900 cents while the main branch stays at 1,000. After restoring the snapshot and restarting the database engine, the demo reads the original total again.
@@ -60,7 +60,18 @@ In an initialized project, run `node dist/cli.js branches` to find the branch na
 
 ## Install from source
 
-From the repository root, install this checkout in a temporary project. The last command prints the version of the installed `neon-local` CLI.
+### Run the local CLI
+
+After `npm install` and `npm run build` in the repository root, use these commands to see the options and version for `neon-local`.
+
+```sh
+npm run --silent cli -- --help
+npm run --silent cli -- --version
+```
+
+### Test the npm archive
+
+Pack the checkout and install the archive in a temporary project. The final command prints the version of `neon-local` from that project.
 
 ```sh
 npm install

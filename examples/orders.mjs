@@ -1,3 +1,5 @@
+// Run `npm run demo` from the repository root.
+
 import assert from 'node:assert/strict';
 import { Neon, diffSchemas } from 'neon-typescript';
 

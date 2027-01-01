@@ -41,7 +41,7 @@ function usage() {
     ...Object.entries(commands).map(([cmd, options]) => '  ' + (cmd + ' ' + options).trim()),
     '',
     '  -h, --help  Show this help',
-    '  --version   Print the package version',
+    '  --version   Print the installed version',
     '',
     'Example:',
     '  neon-local --dir ./orders init',

@@ -1,6 +1,8 @@
 # PostgreSQL branches, snapshots and clients
 
-[Quick start](../README.md) · [Keep a project on disk](#keep-a-project-on-disk) · [Recover data](#recover-data) · [Work from the terminal](#work-from-the-terminal) · [Connect a PostgreSQL client](#connect-a-postgresql-client) · [How it works](#how-it-works)
+[Project overview](../README.md) · [Quick start](../README.md#quick-start) · [CLI](../README.md#command-line) · [Features](../FEATURES.md)
+
+[Keep a project on disk](#keep-a-project-on-disk) · [Recover data](#recover-data) · [Work from the terminal](#work-from-the-terminal) · [Connect a PostgreSQL client](#connect-a-postgresql-client) · [How it works](#how-it-works)
 
 ## Keep a project on disk
 
