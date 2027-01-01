@@ -2,7 +2,7 @@
 
 Try a migration or price change on a branch of a local PostgreSQL database. Each branch shares pages with its parent and starts its own database engine on the first query. This independent implementation follows [Neon’s branching model](https://neon.com/docs/introduction/branching).
 
-Node.js 22.15+ · [Quick start](#quick-start) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/neon-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 22.15+ · [Quick start](#quick-start) · [Install from source](#install-from-source) · [CLI](#command-line) · [Features](https://github.com/Lakehouse-Typescript/neon-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ## Quick start
 
@@ -57,3 +57,15 @@ After `npm run build`, use `node dist/cli.js --help` for options or `node dist/c
 In an initialized project, run `node dist/cli.js branches` to find the branch names. Use `diff` with the original branch first and the trial branch second to review a discount before publishing it.
 
 [Snapshot recovery](docs/branching.md#recover-data) · [CLI](docs/branching.md#work-from-the-terminal) · [PostgreSQL clients](docs/branching.md#connect-a-postgresql-client) · [Operations](docs/operations.md)
+
+## Install from source
+
+From the repository root, install this checkout in a temporary project. The last command prints the version of the installed `neon-local` CLI.
+
+```sh
+npm install
+app=$(mktemp -d)
+npm pack --silent --pack-destination "$app"
+npm --prefix "$app" install "$app"/*.tgz
+"$app/node_modules/.bin/neon-local" --version
+```

@@ -9,6 +9,11 @@ export interface SchemaObject {
   definition: string;
 }
 
+export interface SchemaDiffOptions {
+  fromAt?: Point;
+  toAt?: Point;
+}
+
 export interface SchemaDiff {
   added: SchemaObject[];
   removed: SchemaObject[];
@@ -73,7 +78,7 @@ export async function schema(branch: Branch, at: Point = branch.head): Promise<S
 export async function diffSchemas(
   from: Branch,
   to: Branch,
-  options: { fromAt?: Point; toAt?: Point } = {},
+  options: SchemaDiffOptions = {},
 ): Promise<SchemaDiff> {
   const [left, right] = await Promise.all([schema(from, options.fromAt), schema(to, options.toAt)]);
   const key = (obj: SchemaObject) => obj.kind + ' ' + obj.name;

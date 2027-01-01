@@ -75,5 +75,5 @@ export class Neon {
     return this.close();
   }
 }
-export { schema, diffSchemas, type SchemaDiff, type SchemaObject } from './schema.js';
+export { schema, diffSchemas, type SchemaDiff, type SchemaObject, type SchemaDiffOptions } from './schema.js';
 export type { Endpoint, ListenOptions } from './server.js';
