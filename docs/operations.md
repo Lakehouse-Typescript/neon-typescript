@@ -43,7 +43,7 @@ try {
 }
 ```
 
-Each embedded branch processes operations in submission order. Different branches can run independently. Use the transaction handle for every call in its callback. Throw to abort the operation, use `tx.rollback()` for an explicit early rollback, or use `tx.transaction()` for a savepoint. Finish SQL transaction blocks in one `exec()` call. A script or callback publishes at most one version at its successful boundary. The project discards the in-memory compute on failure and loads the last published version on demand.
+Each embedded branch processes operations in submission order. Different branches can run independently. Use the transaction handle for every call in its callback. Throw to abort the operation, use `tx.rollback()` for an explicit early rollback, or use `tx.transaction()` for a savepoint. Finish SQL transaction blocks in one `exec()` call. A script or callback publishes at most one version at its successful boundary. After an error, the project releases the in-memory compute and reloads the last published version on demand.
 
 A compute compares PostgreSQL transaction IDs and unlogged sequence state across operations. This captures writes through functions and writable common table expressions. A plain table scan can update visibility hints and leave the version unchanged. Session settings, prepared plans, temporary objects and cached sequence values belong to a running compute. Use persistent PostgreSQL tables, schemas and functions for state shared across cold starts. Configure project behavior through the TypeScript options.
 
